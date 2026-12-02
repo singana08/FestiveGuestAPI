@@ -164,12 +164,25 @@ public class UserController : ControllerBase
         return Ok(userDto);
     }
 
+    /// <summary>Delete my account: see AccountDeletion for what goes and what stays.</summary>
+    [HttpDelete("account")]
+    public async Task<IActionResult> DeleteAccount()
+    {
+        var userId = User.FindFirst("userId")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        await AccountDeletion.DeleteAsync(HttpContext.RequestServices, userId);
+        return NoContent();
+    }
+
     [HttpPost("public-profile")]
     public async Task<IActionResult> GetPublicProfile([FromBody] PublicProfileRequest request)
     {
         var user = await _userRepository.GetUserByIdAsync(request.UserId);
-        return user == null ? NotFound("User not found") : Ok(await PublicProfileOf(user));
+        return Gone(user) ? NotFound("User not found") : Ok(await PublicProfileOf(user!));
     }
+
+    /// <summary>No profile to show: never existed, or the member deleted their account.</summary>
+    private static bool Gone(UserEntity? user) => user == null || user.Status == AccountDeletion.Deleted;
 
     /// <summary>Profile links carry the member's name; older links swapped spaces for hyphens, so try both (exact first, for names like Mary-Ann).</summary>
     private async Task<UserEntity?> FindByProfileName(string userName)
@@ -183,7 +196,7 @@ public class UserController : ControllerBase
     public async Task<IActionResult> GetPublicProfileByName(string userName)
     {
         var user = await FindByProfileName(userName);
-        return user == null ? NotFound("User not found") : Ok(await PublicProfileOf(user));
+        return Gone(user) ? NotFound("User not found") : Ok(await PublicProfileOf(user!));
     }
 
     /// <summary>What other members see on a profile — never the email or phone number.</summary>

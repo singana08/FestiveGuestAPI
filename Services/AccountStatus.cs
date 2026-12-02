@@ -18,7 +18,7 @@ public static class AccountStatus
         if (cache.TryGetValue(Key(userId), out bool suspended)) return suspended;
 
         var user = await services.GetRequiredService<IUserRepository>().GetUserByIdAsync(userId);
-        suspended = user?.Status == Suspended;
+        suspended = user?.Status is Suspended or AccountDeletion.Deleted; // a deleted account's other sessions end too
         // ponytail: per-instance cache; with several API instances a status change can take up to a minute to reach all of them.
         cache.Set(Key(userId), suspended, TimeSpan.FromMinutes(1));
         return suspended;

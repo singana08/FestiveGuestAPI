@@ -24,9 +24,11 @@ public class SafetyRepository : ISafetyRepository
 {
     private readonly TableClient _blocks;
     private readonly TableClient _reports;
+    private readonly TableClient _users;
 
     public SafetyRepository(TableServiceClient tableServiceClient)
     {
+        _users = tableServiceClient.GetTableClient("Users");
         _blocks = tableServiceClient.GetTableClient("UserBlocks");
         _blocks.CreateIfNotExists();
         _reports = tableServiceClient.GetTableClient("UserReports");
@@ -36,8 +38,12 @@ public class SafetyRepository : ISafetyRepository
     private async Task<bool> HasBlockedAsync(string blockerId, string blockedId) =>
         (await _blocks.GetEntityIfExistsAsync<UserBlockEntity>(blockerId, blockedId)).HasValue;
 
+    // A member who deleted their account counts as blocked, so nobody can message, request a stay with or review them.
     public async Task<bool> IsBlockedEitherWayAsync(string userA, string userB) =>
-        await HasBlockedAsync(userA, userB) || await HasBlockedAsync(userB, userA);
+        await HasBlockedAsync(userA, userB) || await HasBlockedAsync(userB, userA) || await IsDeletedAsync(userA) || await IsDeletedAsync(userB);
+
+    private async Task<bool> IsDeletedAsync(string userId) =>
+        (await _users.GetEntityIfExistsAsync<UserEntity>("USER", userId)) is { HasValue: true } u && u.Value!.Status == AccountDeletion.Deleted;
 
     public async Task<HashSet<string>> GetHiddenUserIdsAsync(string userId)
     {
