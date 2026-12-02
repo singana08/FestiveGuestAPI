@@ -172,31 +172,4 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/chathub");
 
-// Table discovery endpoints (commented out - not needed)
-/*
-app.MapGet("/tables", async (TableDiscoveryService service) =>
-{
-    var tables = await service.GetTableNamesAsync();
-    return Results.Ok(tables);
-})
-.WithName("GetTables")
-.WithOpenApi();
-
-app.MapGet("/tables/{tableName}/schema", async (string tableName, TableDiscoveryService service) =>
-{
-    var schema = await service.GetTableSchemaAsync(tableName);
-    return Results.Ok(schema);
-})
-.WithName("GetTableSchema")
-.WithOpenApi();
-
-app.MapGet("/tables/{tableName}/data", async (string tableName, TableDiscoveryService service, int maxRows = 10) =>
-{
-    var data = await service.GetTableDataAsync(tableName, maxRows);
-    return Results.Ok(data);
-})
-.WithName("GetTableData")
-.WithOpenApi();
-*/
-
 app.Run();

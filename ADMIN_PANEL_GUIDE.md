@@ -249,9 +249,7 @@ import { Navigate } from 'react-router-dom';
 
 function AdminRoute({ children }) {
   const user = JSON.parse(localStorage.getItem('user'));
-  const adminEmails = ['admin@festiveguest.com', 'kalyanimatrimony@gmail.com'];
-  
-  if (!user || !adminEmails.includes(user.email.toLowerCase())) {
+    if (user?.userType?.toLowerCase() !== 'admin') {
     return <Navigate to="/" />;
   }
   
@@ -271,8 +269,7 @@ function AdminRoute({ children }) {
 ```jsx
 function Navigation() {
   const user = JSON.parse(localStorage.getItem('user'));
-  const isAdmin = ['admin@festiveguest.com', 'kalyanimatrimony@gmail.com']
-    .includes(user?.email?.toLowerCase());
+  const isAdmin = user?.userType?.toLowerCase() === 'admin';
 
   return (
     <nav>
@@ -326,6 +323,4 @@ const sortedUsers = [...users].sort((a, b) =>
 - ✅ Approve/Reject buttons
 - ✅ Route protection for admin-only access
 
-**Admin emails (hardcoded in backend):**
-- admin@festiveguest.com
-- kalyanimatrimony@gmail.com
+**Who is an admin:** an account whose `UserType` is `Admin` in the Users table (see ADMIN_SETUP.md). No emails are hardcoded.

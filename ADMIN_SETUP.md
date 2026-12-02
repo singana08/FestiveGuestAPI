@@ -9,8 +9,8 @@ Register normally via API or frontend:
 ```json
 POST /api/auth/register
 {
-  "email": "admin@festiveguest.com",
-  "password": "Admin@123",
+  "email": "<the admin's email>",
+  "password": "<a strong password: never write a real one here>",
   "name": "Admin",
   "phone": "9999999999",
   "userType": "Host",  // Will be changed to "Admin" in database
@@ -92,7 +92,7 @@ Login response includes `userType`:
   "user": {
     "userId": "user-123",
     "name": "Admin",
-    "email": "admin@festiveguest.com",
+    "email": "admin@example.com",
     "userType": "Admin",  // ← Check this field
     ...
   },

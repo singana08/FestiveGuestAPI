@@ -52,11 +52,7 @@ Retrieves subscription status for a user.
 ### 2. POST /api/subscription/update
 Updates user subscription status (Admin only).
 
-**Access**: Admin only (requires JWT token with admin email)
-
-**Admin Emails**:
-- admin@festiveguest.com
-- kalyanimatrimony@gmail.com
+**Access**: Admin only (a JWT whose `userType` is `Admin`; see ADMIN_SETUP.md)
 
 **Headers**:
 ```
@@ -135,7 +131,7 @@ All subscription updates are logged with:
 
 Example log:
 ```
-Subscription updated for user user-123 to paid by admin admin@festiveguest.com
+Subscription updated for user user-123 to paid by admin admin@example.com
 ```
 
 ## Testing

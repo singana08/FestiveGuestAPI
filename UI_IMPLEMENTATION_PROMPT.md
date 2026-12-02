@@ -85,17 +85,13 @@ function PremiumFeature() {
 ## 2. ADMIN PANEL
 
 ### A. Admin Access Control
-**Admin Emails (hardcoded in backend):**
-- admin@festiveguest.com
-- kalyanimatrimony@gmail.com
+**Who is an admin:** an account whose `UserType` is `Admin` in the Users table (see ADMIN_SETUP.md). No emails are hardcoded.
 
 **Route Protection:**
 ```javascript
 function AdminRoute({ children }) {
   const user = JSON.parse(localStorage.getItem('user'));
-  const adminEmails = ['admin@festiveguest.com', 'kalyanimatrimony@gmail.com'];
-  
-  if (!user || !adminEmails.includes(user.email.toLowerCase())) {
+    if (user?.userType?.toLowerCase() !== 'admin') {
     return <Navigate to="/" />;
   }
   
@@ -107,8 +103,7 @@ function AdminRoute({ children }) {
 ```javascript
 function Navigation() {
   const user = JSON.parse(localStorage.getItem('user'));
-  const isAdmin = ['admin@festiveguest.com', 'kalyanimatrimony@gmail.com']
-    .includes(user?.email?.toLowerCase());
+  const isAdmin = user?.userType?.toLowerCase() === 'admin';
 
   return (
     <nav>
@@ -352,8 +347,7 @@ POST /api/subscription/update
 
 ### Check if User is Admin
 ```javascript
-const isAdmin = ['admin@festiveguest.com', 'kalyanimatrimony@gmail.com']
-  .includes(user?.email?.toLowerCase());
+const isAdmin = user?.userType?.toLowerCase() === 'admin';
 ```
 
 ### Upgrade to Premium
