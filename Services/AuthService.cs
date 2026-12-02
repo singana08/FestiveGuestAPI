@@ -345,6 +345,13 @@ public class AuthService : IAuthService
         }
     }
 
+    /// <summary>
+    /// The Google sign-in client IDs whose tokens we accept (not secret: each ships in the web app's code). A Google
+    /// token issued to any other app is refused, or a site you once signed in to with Google could replay it here.
+    /// When Google sign-in moves to a new Google Cloud project, add its client ID here.
+    /// </summary>
+    public static readonly string[] GoogleClientIds = { "310459468536-nuc8p2sbk31r74u1mj8oe8lpv7ik3fo4.apps.googleusercontent.com" };
+
     private async Task<(string Email, string Name)?> FetchGoogleProfileAsync(string idToken)
     {
         using var http = _httpClientFactory.CreateClient();
@@ -357,6 +364,13 @@ public class AuthService : IAuthService
         using var doc = System.Text.Json.JsonDocument.Parse(content);
         var root = doc.RootElement;
 
+        // tokeninfo proves the token is Google's and unexpired, not that it was issued to us: check the audience.
+        if (!root.TryGetProperty("aud", out var aud) || aud.ValueKind != JsonValueKind.String
+            || !GoogleClientIds.Contains(aud.GetString())) return null;
+        // and that Google has verified the address (tokeninfo sends "true" as a string)
+        if (!root.TryGetProperty("email_verified", out var verified)
+            || !(verified.ValueKind == JsonValueKind.True
+                 || (verified.ValueKind == JsonValueKind.String && verified.GetString() == "true"))) return null;
         if (!root.TryGetProperty("email", out var emailProp)) return null;
         var email = emailProp.GetString()!.ToLower();
         var name = root.TryGetProperty("name", out var nameProp) ? (nameProp.GetString() ?? email) : email;
