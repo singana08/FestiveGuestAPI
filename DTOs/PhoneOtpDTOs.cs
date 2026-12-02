@@ -6,6 +6,9 @@ public class SendPhoneOtpRequest
 {
     [Required, Phone]
     public string Phone { get; set; } = string.Empty;
+
+    /// <summary>"register" when signing up: a number already on an account is refused before any SMS.</summary>
+    public string? Purpose { get; set; }
 }
 
 public class VerifyPhoneOtpRequest

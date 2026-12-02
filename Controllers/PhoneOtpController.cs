@@ -11,11 +11,15 @@ public class PhoneOtpController : ControllerBase
 {
     private static readonly string[] ValidPurposes = { "register", "login", "reset", "verify" };
 
-    private readonly ISmsOtpService _smsOtpService;
+    public const string PhoneAlreadyRegisteredMessage = "An account with this phone number already exists."; // the page adds "Sign in instead"
 
-    public PhoneOtpController(ISmsOtpService smsOtpService)
+    private readonly ISmsOtpService _smsOtpService;
+    private readonly IUserRepository _users;
+
+    public PhoneOtpController(ISmsOtpService smsOtpService, IUserRepository users)
     {
         _smsOtpService = smsOtpService;
+        _users = users;
     }
 
     [HttpPost("send")]
@@ -24,6 +28,12 @@ public class PhoneOtpController : ControllerBase
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
+
+        // Signing up with a number a verified account already has: say so now, before an SMS is sent, as
+        // email/send-otp does for emails. (RegisterAsync keeps its own check as a backstop.) The "otp" rate limit
+        // above keeps anyone from testing many numbers this way.
+        if (request.Purpose == "register" && await _users.GetVerifiedUserByPhoneAsync(request.Phone) != null)
+            return Conflict(new PhoneOtpResponse { Success = false, Message = PhoneAlreadyRegisteredMessage });
 
         var result = await _smsOtpService.SendOtpAsync(request.Phone);
         return result.Success ? Ok(result) : BadRequest(result);
