@@ -350,7 +350,7 @@ public class AuthService : IAuthService
     /// token issued to any other app is refused, or a site you once signed in to with Google could replay it here.
     /// When Google sign-in moves to a new Google Cloud project, add its client ID here.
     /// </summary>
-    public static readonly string[] GoogleClientIds = { "310459468536-nuc8p2sbk31r74u1mj8oe8lpv7ik3fo4.apps.googleusercontent.com" };
+    public static readonly string[] GoogleClientIds = { "115871226572-suvhobkbns1jaon7ge44s9097qsh9rgh.apps.googleusercontent.com" }; // FestiveGuestProd (festiveguest-production)
 
     private async Task<(string Email, string Name)?> FetchGoogleProfileAsync(string idToken)
     {
