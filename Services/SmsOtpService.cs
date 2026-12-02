@@ -35,26 +35,37 @@ public class SmsOtpService : ISmsOtpService
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_secrets.TwoFactorApiKey);
 
+    /// <summary>
+    /// Our SMS template in the 2Factor dashboard (SMS OTP → OTP Templates), DLT-approved with sender FGUEST.
+    /// Without an approved template 2Factor delivers the code as a voice call; with it, as an SMS. Not secret.
+    /// </summary>
+    public const string OtpTemplate = "FGOTP";
+
     public async Task<PhoneOtpResponse> SendOtpAsync(string phone)
     {
         if (!IsConfigured)
             return new PhoneOtpResponse { Success = false, Message = "Phone OTP is not configured yet." };
 
+        using var http = _httpClientFactory.CreateClient();
+        var autogen = $"https://2factor.in/API/V1/{_secrets.TwoFactorApiKey}/SMS/{Uri.EscapeDataString(phone)}/AUTOGEN";
+        // An SMS with our template first. If 2Factor refuses it (still awaiting approval, or rejected), the plain
+        // request instead: 2Factor's default, which arrives as a voice call. Nobody is left without a code.
+        var sent = await RequestOtpAsync(http, $"{autogen}/{OtpTemplate}");
+        return sent.Success ? sent : await RequestOtpAsync(http, autogen);
+    }
+
+    private static async Task<PhoneOtpResponse> RequestOtpAsync(HttpClient http, string url)
+    {
         try
         {
-            using var http = _httpClientFactory.CreateClient();
-            // Plain AUTOGEN uses 2Factor's own pre-approved default template — no dashboard
-            // template/Sender ID setup required. (AUTOGEN/{template_name} is the variant that needs one.)
-            var url = $"https://2factor.in/API/V1/{_secrets.TwoFactorApiKey}/SMS/{Uri.EscapeDataString(phone)}/AUTOGEN";
             var response = await http.GetAsync(url);
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
             var status = doc.RootElement.TryGetProperty("Status", out var s) ? s.GetString() : null;
             var details = doc.RootElement.TryGetProperty("Details", out var d) ? d.GetString() : null;
-            if (status != "Success" || string.IsNullOrEmpty(details))
-                return new PhoneOtpResponse { Success = false, Message = details ?? "Failed to send OTP." };
-
-            return new PhoneOtpResponse { Success = true, SessionId = details, Message = "OTP sent." };
+            return status == "Success" && !string.IsNullOrEmpty(details)
+                ? new PhoneOtpResponse { Success = true, SessionId = details, Message = "OTP sent." }
+                : new PhoneOtpResponse { Success = false, Message = details ?? "Failed to send OTP." };
         }
         catch (Exception ex)
         {
