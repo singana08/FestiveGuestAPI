@@ -1,0 +1,22 @@
+name: Main only from uat
+
+# Changes reach main (live) only after UAT: a pull request into main must come from uat,
+# or from a hotfix/ branch for an urgent fix (then merge main back into uat).
+# main's ruleset requires the from-uat check below to pass.
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  from-uat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull request comes from uat or hotfix/
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_BRANCH" in
+            uat|hotfix/*) echo "OK: $HEAD_BRANCH" ;;
+            *) echo "::error::main takes pull requests from uat (tested on UAT) or hotfix/* only, not from $HEAD_BRANCH."; exit 1 ;;
+          esac
