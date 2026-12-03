@@ -1,0 +1,39 @@
+name: Build and deploy the API to UAT (festive-guest-api-uat)
+
+# Every push to the uat branch deploys to the UAT API. It signs in to Azure as
+# festive-guest-api-uat-deploy, which GitHub can use only from this repo's uat branch and
+# which can deploy only to the UAT app. The live API is deployed by the other workflow, from main.
+on:
+  push:
+    branches:
+      - uat
+  workflow_dispatch: {}
+
+jobs:
+  build-and-deploy:
+    runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+
+      - name: Publish
+        run: dotnet publish -c Release -o publish
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: aae52091-e357-4be3-a765-e60b0a9ff376 # festive-guest-api-uat-deploy
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_238ABD19ABD64978805327A4DF4759EF }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_B07C7E1295374521B2EA614CF8CF8CB1 }}
+
+      - name: Deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: festive-guest-api-uat
+          package: publish
