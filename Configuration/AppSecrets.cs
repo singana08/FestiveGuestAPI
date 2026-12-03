@@ -15,8 +15,6 @@ public class AppSecrets
     public string SmtpUsername { get; set; } = string.Empty;
     public string SmtpPassword { get; set; } = string.Empty;
     public string FromEmailAddress { get; set; } = string.Empty;
-    public string AcsConnectionString { get; set; } = string.Empty;
-    public string AcsEndpoint { get; set; } = string.Empty;
     public string AppBaseUrl { get; set; } = string.Empty;
     public string TwoFactorApiKey { get; set; } = string.Empty;
 }

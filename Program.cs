@@ -109,8 +109,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// Configure Key Vault
-var keyVaultUrl = "https://kv-festive-guest.vault.azure.net/";
+// Configure Key Vault: the live vault, unless the app's KeyVaultUrl setting names another (UAT has its own).
+var keyVaultUrl = builder.Configuration["KeyVaultUrl"] ?? "https://kv-festive-guest.vault.azure.net/";
 var secretClient = new SecretClient(new Uri(keyVaultUrl), new DefaultAzureCredential());
 
 // Load all secrets

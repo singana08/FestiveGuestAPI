@@ -34,7 +34,6 @@ public class SecretService
         secrets.SmtpUsername = (await _secretClient.GetSecretAsync("smtp-username")).Value.Value;
         secrets.SmtpPassword = (await _secretClient.GetSecretAsync("smtp-password")).Value.Value;
         secrets.FromEmailAddress = (await _secretClient.GetSecretAsync("from-email")).Value.Value;
-        secrets.AcsConnectionString = (await _secretClient.GetSecretAsync("acs-connection-string")).Value.Value;
 
         try { secrets.AppBaseUrl = (await _secretClient.GetSecretAsync("app-base-url")).Value.Value; }
         catch { secrets.AppBaseUrl = "https://festiveguest.com"; }
