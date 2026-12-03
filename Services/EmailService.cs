@@ -165,7 +165,8 @@ public class EmailService : IEmailService
         return new EmailResponse
         {
             Success = true,
-            Message = "OTP validated successfully"
+            Message = "OTP validated successfully",
+            VerificationToken = EmailProof.Issue(_secrets.JwtSecretKey, request.Email, EmailProof.ViaCode)
         };
     }
 

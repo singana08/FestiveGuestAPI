@@ -75,6 +75,21 @@ public class AuthService : IAuthService
                 return new AuthResponse { Success = false, Message = "Please accept the Terms of Service and Privacy Policy to join." };
             }
 
+            // The email must be proved, not just typed: by a code sent to it, or by Google (see EmailProof).
+            var emailProvedVia = EmailProof.Validate(_secrets.JwtSecretKey, request.EmailVerificationToken, request.Email);
+            if (emailProvedVia == null)
+            {
+                return new AuthResponse { Success = false, Message = "Please verify your email address again to finish signing up." };
+            }
+            // Google members sign in with Google, so they get a random password nobody knows ("Forgot password" sets one).
+            var password = emailProvedVia == EmailProof.ViaGoogle
+                ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))
+                : request.Password;
+            if (password.Length < 6)
+            {
+                return new AuthResponse { Success = false, Message = "Password must be at least 6 characters." };
+            }
+
             // Check if email already exists
             var existingUser = await _userRepository.GetUserByEmailAsync(request.Email);
             if (existingUser != null)
@@ -126,7 +141,7 @@ public class AuthService : IAuthService
                 Name = request.Name,
                 Email = request.Email.ToLower(),
                 Phone = request.Phone,
-                Password = HashPassword(request.Password),
+                Password = HashPassword(password),
                 UserType = request.UserType,
                 Location = request.Location,
                 Bio = request.Bio,
@@ -336,7 +351,8 @@ public class AuthService : IAuthService
             {
                 Success = true,
                 Email = profile.Value.Email,
-                Name = profile.Value.Name
+                Name = profile.Value.Name,
+                VerificationToken = EmailProof.Issue(_secrets.JwtSecretKey, profile.Value.Email, EmailProof.ViaGoogle)
             };
         }
         catch (Exception ex)

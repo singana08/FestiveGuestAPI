@@ -25,6 +25,8 @@ public class EmailResponse
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
     public DateTime? ExpirationTime { get; set; }
+    // Set when a code checks out: for auth/register (EmailVerificationToken), proving the address is the person's.
+    public string? VerificationToken { get; set; }
 }
 
 public class SendInvitationsRequest

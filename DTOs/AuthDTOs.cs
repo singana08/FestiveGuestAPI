@@ -6,10 +6,13 @@ public class RegisterRequest
 {
     [Required, EmailAddress]
     public string Email { get; set; } = string.Empty;
-    
-    [Required, MinLength(6)]
+
+    // From email/validate-otp or auth/google-verify: proves the email is the person's (see EmailProof). Required.
+    public string? EmailVerificationToken { get; set; }
+
+    // At least 6 characters, checked in RegisterAsync. Not needed for Google sign-ups: the server makes one up.
     public string Password { get; set; } = string.Empty;
-    
+
     [Required, MinLength(2)]
     public string Name { get; set; } = string.Empty;
     
@@ -109,6 +112,8 @@ public class GoogleVerifyResponse
     public string Message { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    // For auth/register (EmailVerificationToken): proves the address came from Google.
+    public string? VerificationToken { get; set; }
 }
 
 public class AuthResponse
