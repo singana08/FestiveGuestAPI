@@ -42,6 +42,14 @@ public class SecretService
         try { secrets.TwoFactorApiKey = (await _secretClient.GetSecretAsync("twofactor-api-key")).Value.Value; }
         catch { secrets.TwoFactorApiKey = string.Empty; }
 
+        // Browser notifications stay off (PushService) until both VAPID keys are in Key Vault
+        try
+        {
+            secrets.VapidPublicKey = (await _secretClient.GetSecretAsync("vapid-public-key")).Value.Value;
+            secrets.VapidPrivateKey = (await _secretClient.GetSecretAsync("vapid-private-key")).Value.Value;
+        }
+        catch { secrets.VapidPublicKey = secrets.VapidPrivateKey = string.Empty; }
+
         return secrets;
     }
 }

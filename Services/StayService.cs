@@ -41,11 +41,14 @@ public class StayService : IStayService
     private readonly IUserRepository _users;
     private readonly ISafetyRepository _safety;
     private readonly IEmailService _email;
+    private readonly IPushService? _push;
     private readonly IMemoryCache _cache;
     private readonly ILogger<StayService> _logger;
 
-    public StayService(TableServiceClient tables, IUserRepository users, ISafetyRepository safety, IEmailService email, IMemoryCache cache, ILogger<StayService> logger)
+    // push is optional so tests about stays needn't build one; the app always injects it.
+    public StayService(TableServiceClient tables, IUserRepository users, ISafetyRepository safety, IEmailService email, IMemoryCache cache, ILogger<StayService> logger, IPushService? push = null)
     {
+        _push = push;
         _tables = tables;
         _users = users;
         _safety = safety;
@@ -57,7 +60,7 @@ public class StayService : IStayService
     private TableClient Stays => _tables.GetTableClient("Stays");
     private static DateTime Today => DateTime.UtcNow.Date;
     private static DateTime DateOnlyUtc(DateTime d) => DateTime.SpecifyKind(d.Date, DateTimeKind.Utc);
-    private static string FirstName(string name) => (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "them";
+    public static string FirstName(string name) => (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "them";
 
     /// <summary>"20 Dec – 23 Dec 2026", or "20 Dec 2026" for a single day.</summary>
     public static string Dates(DateTime start, DateTime end)
@@ -67,6 +70,11 @@ public class StayService : IStayService
     }
 
     private static string Word(StayEntity s) => s.Kind == "meetup" ? "meet-up" : "stay";
+
+    /// <summary>A browser notification about this request (it's in their chat too). One per request on screen: each
+    /// update replaces the last.</summary>
+    private Task Push(string toId, string title, string dates, StayEntity stay) =>
+        _push?.SendAsync(toId, new PushNote(title, dates, "/chats", $"stay-{stay.RowKey}", "stay")) ?? Task.CompletedTask;
 
     /// <summary>The chat message a request becomes, e.g. "📅 Stay request: 27 Nov – 28 Nov 2026 (1 night)" plus the note.</summary>
     public static string RequestText(StayEntity s, string? note)
@@ -144,6 +152,7 @@ public class StayService : IStayService
         await SaveAsync(stay);
         var message = await ChatHistory.PostAsync(_tables, requesterId, requester.Name, partnerId, RequestText(stay, note));
 
+        await Push(partnerId, $"{requester.Name} asked {(stay.Kind == "meetup" ? "to meet you" : "to stay with you")}", Dates(start, end), stay);
         try { await _email.SendStayRequestAsync(partner.Email, partner.Name, requester.Name, stay.Kind, Dates(start, end)); }
         catch (Exception ex) { _logger.LogWarning(ex, "Couldn't email stay request {StayId}", stay.RowKey); }
         return (View(stay), null, message);
@@ -171,6 +180,7 @@ public class StayService : IStayService
         if (accept)
         {
             var requester = await _users.GetUserByIdAsync(stay.RequesterId);
+            await Push(stay.RequesterId, $"{stay.PartnerName} confirmed your {Word(stay)}", Dates(stay.StartDate, stay.EndDate), stay);
             try { if (requester != null) await _email.SendStayConfirmedAsync(requester.Email, requester.Name, stay.PartnerName, stay.Kind, Dates(stay.StartDate, stay.EndDate)); }
             catch (Exception ex) { _logger.LogWarning(ex, "Couldn't email stay confirmation {StayId}", stay.RowKey); }
         }
@@ -182,6 +192,7 @@ public class StayService : IStayService
     private async Task EmailOffAsync(StayEntity stay, string byId, string how)
     {
         var (byName, toId) = byId == stay.RequesterId ? (stay.RequesterName, stay.PartnerId) : (stay.PartnerName, stay.RequesterId);
+        await Push(toId, $"{byName} {how} the {Word(stay)}", Dates(stay.StartDate, stay.EndDate), stay);
         try
         {
             if (await _users.GetUserByIdAsync(toId) is { } to && !string.IsNullOrEmpty(to.Email))
