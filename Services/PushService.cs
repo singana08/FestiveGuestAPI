@@ -59,14 +59,20 @@ public class PushService : IPushService
     private readonly FcmAccount? _fcm;
     private readonly HttpClient _http;
 
-    public PushService(TableServiceClient tables, PushServiceClient client, AppSecrets secrets, ILogger<PushService> logger, HttpClient? http = null)
+    /// <summary>
+    /// [http] makes Firebase's client. Not an HttpClient from the container: notifications go out after the request
+    /// that triggered them has ended (Task.Run in ChatHub/ChatController), and the request's scope disposes any
+    /// HttpClient it handed out, so the send failed with "Cannot access a disposed object".
+    /// </summary>
+    public PushService(TableServiceClient tables, PushServiceClient client, AppSecrets secrets, ILogger<PushService> logger,
+        IHttpClientFactory? http = null)
     {
         _table = tables.GetTableClient("PushSubscriptions");
         _client = client;
         _secrets = secrets;
         _logger = logger;
         _fcm = FcmAccount.Parse(secrets.FcmServiceAccount);
-        _http = http ?? SharedHttp;
+        _http = http?.CreateClient(nameof(PushService)) ?? SharedHttp;
     }
 
     public bool IsConfigured => !string.IsNullOrEmpty(_secrets.VapidPublicKey) && !string.IsNullOrEmpty(_secrets.VapidPrivateKey);
