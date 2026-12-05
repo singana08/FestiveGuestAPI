@@ -158,10 +158,15 @@ public class HostingAreaDto
 
 public class NotificationPreferencesDto
 {
-    public bool Email { get; set; } = true;    // new posts in my area
+    public bool Email { get; set; } = true;    // email me about new posts in my area
     public bool Push { get; set; } = false;
-    public bool Messages { get; set; } = true; // someone messaged me
-    public bool SignIns { get; set; } = true;  // new sign-in or password change on my account
+    public bool Messages { get; set; } = true; // email me when someone messages me
+    public bool SignIns { get; set; } = true;  // email me about a new sign-in or password change on my account
+    // Notifications on phones and browsers, apart from email so a member can have one without the other.
+    public bool MessagesPush { get; set; } = true;
+    public bool PostsPush { get; set; } = true;
+    /// <summary>Everything off: a deleted account's tombstone.</summary>
+    public static NotificationPreferencesDto None => new() { Email = false, Messages = false, SignIns = false, MessagesPush = false, PostsPush = false };
 
     private static readonly System.Text.Json.JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 

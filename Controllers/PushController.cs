@@ -40,6 +40,33 @@ public class PushController : ControllerBase
         await _push.UnsubscribeAsync(userId, request.Endpoint);
         return Ok(new { success = true });
     }
+
+    /// <summary>The app on a phone: its Firebase token, sent after sign-in and whenever it changes. 404 while phone notifications are off here.</summary>
+    [HttpPost("phone")]
+    [Authorize]
+    public async Task<IActionResult> AddPhone([FromBody] PhoneTokenRequest request)
+    {
+        if (Me is not { } userId) return Unauthorized();
+        if (!_push.PhonesConfigured) return NotFound();
+        return await _push.AddPhoneAsync(userId, request.Token)
+            ? Ok(new { success = true })
+            : BadRequest(new { success = false, message = "That isn't a phone notification token." });
+    }
+
+    /// <summary>Signing out on a phone: its notifications stop.</summary>
+    [HttpPost("phone/remove")]
+    [Authorize]
+    public async Task<IActionResult> RemovePhone([FromBody] PhoneTokenRequest request)
+    {
+        if (Me is not { } userId) return Unauthorized();
+        await _push.RemovePhoneAsync(userId, request.Token);
+        return Ok(new { success = true });
+    }
+}
+
+public class PhoneTokenRequest
+{
+    [Required] public string Token { get; set; } = string.Empty;
 }
 
 /// <summary>What the browser's PushSubscription.toJSON() gives.</summary>

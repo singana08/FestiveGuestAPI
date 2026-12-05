@@ -63,15 +63,15 @@ public class NotificationService : INotificationService
         try
         {
             var receiver = await _userRepository.GetUserByIdAsync(receiverId);
-            if (receiver == null || receiver.Status != "Active" || !NotificationPreferencesDto.Parse(receiver.NotificationPreferences).Messages)
-                return;
-            if (push)
+            if (receiver == null || receiver.Status != "Active") return;
+            var prefs = NotificationPreferencesDto.Parse(receiver.NotificationPreferences);
+            if (push && prefs.MessagesPush)
             {
                 _cache.Set(pushKey, true, MessagePushGap);
                 // Not the message itself: notifications show on lock screens.
                 await _push.SendAsync(receiverId, new PushNote($"{senderName} sent you a message", "Open FestiveGuest to read and reply.", "/chats", $"chat-{senderId}", "message"));
             }
-            if (email && !string.IsNullOrEmpty(receiver.Email))
+            if (email && prefs.Messages && !string.IsNullOrEmpty(receiver.Email))
             {
                 _cache.Set(emailKey, true, MessageEmailGap);
                 await _emailService.SendNewMessageEmailAsync(receiver.Email, receiver.Name, senderName);
@@ -101,13 +101,16 @@ public class NotificationService : INotificationService
 
             foreach (var host in hosts.Where(h => h.Status == "Active"))
             {
-                if (!IsEmailNotificationEnabled(host) || !HostMatchesLocation(host, postLocation))
+                if (!HostMatchesLocation(host, postLocation))
                     continue;
+                var prefs = NotificationPreferencesDto.Parse(host.NotificationPreferences);
 
                 // A new trip only: edits to one don't buzz anyone's phone.
-                if (!isUpdate)
+                if (!isUpdate && prefs.PostsPush)
                     await _push.SendAsync(host.RowKey, new PushNote($"New trip to {post.Location.Split(',')[0].Trim()}",
                         $"{StayService.FirstName(post.UserName)}: {post.Title}", "/posts", $"trip-{post.RowKey}", "trip"));
+                if (!prefs.Email)
+                    continue;
 
                 try
                 {
@@ -135,13 +138,17 @@ public class NotificationService : INotificationService
 
             foreach (var guest in guests.Where(g => g.Status == "Active"))
             {
-                if (!IsEmailNotificationEnabled(guest))
-                    continue;
-
                 // Match if guest's location contains or is contained by the post location
                 if (!string.IsNullOrEmpty(guest.Location) &&
                     (guest.Location.ToLower().Contains(postLocation) || postLocation.Contains(guest.Location.ToLower())))
                 {
+                    var prefs = NotificationPreferencesDto.Parse(guest.NotificationPreferences);
+                    // A new room only, as for trips.
+                    if (!isUpdate && prefs.PostsPush)
+                        await _push.SendAsync(guest.RowKey, new PushNote($"New room in {post.Location.Split(',')[0].Trim()}",
+                            $"{StayService.FirstName(post.UserName)}: {post.Title}", "/posts", $"room-{post.RowKey}", "room"));
+                    if (!prefs.Email)
+                        continue;
                     try
                     {
                         await _emailService.SendHostPostNotificationAsync(
@@ -160,8 +167,6 @@ public class NotificationService : INotificationService
         }
     }
 
-    private static bool IsEmailNotificationEnabled(UserEntity user) =>
-        NotificationPreferencesDto.Parse(user.NotificationPreferences).Email;
 
     private static bool HostMatchesLocation(UserEntity host, string postLocation)
     {
