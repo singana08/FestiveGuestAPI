@@ -50,6 +50,10 @@ public class SecretService
         }
         catch { secrets.VapidPublicKey = secrets.VapidPrivateKey = string.Empty; }
 
+        // Phone notifications stay off (PushService) until the Firebase service account's key is in Key Vault
+        try { secrets.FcmServiceAccount = (await _secretClient.GetSecretAsync("fcm-service-account")).Value.Value; }
+        catch { secrets.FcmServiceAccount = string.Empty; }
+
         return secrets;
     }
 }

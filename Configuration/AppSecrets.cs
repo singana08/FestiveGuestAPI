@@ -20,4 +20,6 @@ public class AppSecrets
     // Browser notifications (PushService): the VAPID key pair, base64url. Empty = notifications off.
     public string VapidPublicKey { get; set; } = string.Empty;
     public string VapidPrivateKey { get; set; } = string.Empty;
+    // Phone notifications (PushService): the Firebase service account's JSON key. Empty = phone notifications off.
+    public string FcmServiceAccount { get; set; } = string.Empty;
 }

@@ -41,6 +41,7 @@ public static class AccountDeletion
         await Remove<PointsTransactionEntity>(T("PointsTransactions"), p => p.UserId == userId);
         await Remove<SubscriptionEntity>(T("Subscriptions"), s => s.UserId == userId);
         await Remove<FeedbackEntity>(T("Feedback"), f => f.UserId == userId);
+        await Remove<TableEntity>(T("PushSubscriptions"), d => d.PartitionKey == userId); // their phones and browsers
 
         // Open requests and upcoming stays are called off the usual way, so the other person is told (chat and email).
         // A stay already under way can't be cancelled; it stays on their record.
@@ -71,7 +72,7 @@ public static class AccountDeletion
         user.Email = user.Phone = user.Password = user.Bio = user.Location = user.ProfileImageUrl = user.AcsUserId = "";
         user.ReferralCode = user.ReferredBy = user.HostingAreas = user.Gallery = "";
         user.ReferralPoints = 0;
-        user.NotificationPreferences = "{\"email\":false,\"push\":false}";
+        user.NotificationPreferences = System.Text.Json.JsonSerializer.Serialize(DTOs.NotificationPreferencesDto.None);
         user.IsVerified = user.AdminVerified = false;
         user.AdminVerifiedHow = user.AdminVerifiedNote = user.AdminVerifiedBy = "";
         user.AdminVerifiedAt = null;
