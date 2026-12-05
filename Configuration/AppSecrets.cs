@@ -17,4 +17,7 @@ public class AppSecrets
     public string FromEmailAddress { get; set; } = string.Empty;
     public string AppBaseUrl { get; set; } = string.Empty;
     public string TwoFactorApiKey { get; set; } = string.Empty;
+    // Browser notifications (PushService): the VAPID key pair, base64url. Empty = notifications off.
+    public string VapidPublicKey { get; set; } = string.Empty;
+    public string VapidPrivateKey { get; set; } = string.Empty;
 }

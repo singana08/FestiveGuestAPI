@@ -27,6 +27,19 @@ public class UserEntity : ITableEntity
     public string ReferredBy { get; set; } = string.Empty;
     public string HostingAreas { get; set; } = string.Empty; // JSON string for hosting areas
     public int ReferralPoints { get; set; } = 0;
+    /// <summary>Joined with a referral code but hadn't verified a phone yet: their inviter gets points once they do.
+    /// (Members who joined before this rule existed rewarded their inviter at sign-up, so it stays false for them.)</summary>
+    public bool ReferralPending { get; set; }
+    /// <summary>When points last came in or went out. Points lapse after 12 months with neither (Terms, "Invite
+    /// rewards"). Null for accounts with no points activity since the rule began: those don't lapse yet.</summary>
+    public DateTime? PointsActiveAt { get; set; }
+
+    public const int PointsLapseMonths = 12;
+
+    /// <summary>The points a member can use: none once they've lapsed.</summary>
+    public int UsablePoints(DateTime now) =>
+        PointsActiveAt is { } at && now > at.AddMonths(PointsLapseMonths) ? 0 : ReferralPoints;
+
     public string NotificationPreferences { get; set; } = "{\"email\":true,\"push\":false}"; // JSON string
     public string Gallery { get; set; } = string.Empty; // JSON [{ id, caption }], cover first (see Services/Gallery.cs)
 
@@ -224,6 +237,10 @@ public class SubscriptionEntity : ITableEntity
     public DateTime? PaymentVerifiedTimestamp { get; set; }
     public string UpdatedByAdmin { get; set; } = string.Empty;
     public string PaymentMethod { get; set; } = string.Empty; // "cash" or "points"
+    /// <summary>When Premium ends. Null: no end date (plans set by an admin before end dates were kept).</summary>
+    public DateTime? PaidUntil { get; set; }
+
+    public bool IsPaidOn(DateTime now) => SubscriptionStatus == "paid" && (PaidUntil == null || PaidUntil > now);
 }
 
 // PointsTransactions table

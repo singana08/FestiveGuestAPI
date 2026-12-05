@@ -104,7 +104,7 @@ namespace FestiveGuestAPI.Controllers
                     return Ok(new List<object>());
                 }
                 
-                posts = await PostListFilter.PrepareFeedAsync(HttpContext, userId, posts, p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info, p => p.Location);
+                posts = await PostListFilter.PrepareFeedAsync(HttpContext, userId, posts, p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info, p => p.Location, (p, n) => p.UserName = n);
                 return Ok(posts);
             }
             catch (Exception ex)

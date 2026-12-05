@@ -36,9 +36,9 @@ public class PublicController : ControllerBase
     {
         // "" = no viewer: nobody's blocks apply, but suspended members are still left out.
         var listings = await PostListFilter.PrepareFeedAsync(http, "", await hostPosts.GetAllActiveAsync(),
-            p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info, p => p.Location);
+            p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info, p => p.Location, (p, n) => p.UserName = n);
         var trips = await PostListFilter.PrepareFeedAsync(http, "", await guestPosts.GetAllActiveAsync(),
-            p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info);
+            p => p.UserId, (p, v) => p.UserVerified = v, (p, info) => p.Poster = info, setName: (p, n) => p.UserName = n);
 
         var hosts = listings
             .OrderByDescending(p => p.CreatedAt)

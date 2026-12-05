@@ -149,6 +149,8 @@ builder.Services.AddScoped<ISasTokenService, SasTokenService>();
 builder.Services.AddScoped<IGalleryService, GalleryService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IStayService, StayService>();
+builder.Services.AddHttpClient<Lib.Net.Http.WebPush.PushServiceClient>();
+builder.Services.AddScoped<IPushService, PushService>();
 builder.Services.AddSingleton<IMemberStats, MemberStats>();
 builder.Services.AddHostedService<FestiveGuestAPI.BackgroundServices.StayReminderService>();
 builder.Services.AddHostedService<FestiveGuestAPI.BackgroundServices.OTPCleanupService>();

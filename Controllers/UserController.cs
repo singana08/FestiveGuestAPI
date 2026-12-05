@@ -74,7 +74,22 @@ public class UserController : ControllerBase
 
         user.Phone = phone;
         user.IsVerified = true;
+        var rewardInviter = user.ReferralPending;
+        user.ReferralPending = false;
         await _userRepository.UpdateUserAsync(user);
+
+        // They joined with a friend's code before verifying a phone: the friend earns their points now.
+        if (rewardInviter && HttpContext.RequestServices.GetService<IReferralPointsService>() is { } points)
+        {
+            try
+            {
+                await points.RewardReferrerAsync(user.ReferredBy, user.RowKey);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Referral reward failed for {user.RowKey}: {ex.Message}");
+            }
+        }
         return Ok(new { success = true, isVerified = true });
     }
 
@@ -156,8 +171,8 @@ public class UserController : ControllerBase
             ReferralCode = user.ReferralCode,
             HostingAreas = hostingAreas,
             SuccessfulReferrals = successfulReferrals,
-            ReferralPoints = user.ReferralPoints,
-            SubscriptionStatus = subscription?.SubscriptionStatus ?? "free",
+            ReferralPoints = user.UsablePoints(DateTime.UtcNow), // lapsed points show as gone
+            SubscriptionStatus = subscription?.IsPaidOn(DateTime.UtcNow) == true ? "paid" : "free", // "free" once PaidUntil passes
             NotificationPreferences = NotificationPreferencesDto.Parse(user.NotificationPreferences)
         };
 

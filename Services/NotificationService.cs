@@ -18,17 +18,22 @@ public class NotificationService : INotificationService
 {
     /// <summary>At most one "X messaged you" email per sender per this long, so a chat isn't an inbox flood.</summary>
     public static readonly TimeSpan MessageEmailGap = TimeSpan.FromHours(6);
+    /// <summary>At most one browser notification per sender per this long: a burst of messages buzzes once, and the
+    /// newest replaces the last on screen (same tag).</summary>
+    public static readonly TimeSpan MessagePushGap = TimeSpan.FromMinutes(2);
 
     private readonly IUserRepository _userRepository;
     private readonly IEmailService _emailService;
+    private readonly IPushService _push;
     private readonly IMemoryCache _cache;
     private readonly ILogger<NotificationService> _logger;
     private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public NotificationService(IUserRepository userRepository, IEmailService emailService, IMemoryCache cache, ILogger<NotificationService> logger)
+    public NotificationService(IUserRepository userRepository, IEmailService emailService, IPushService push, IMemoryCache cache, ILogger<NotificationService> logger)
     {
         _userRepository = userRepository;
         _emailService = emailService;
+        _push = push;
         _cache = cache;
         _logger = logger;
     }
@@ -50,16 +55,27 @@ public class NotificationService : INotificationService
     public async Task NotifyNewMessageAsync(string senderId, string senderName, string receiverId)
     {
         // ponytail: per-instance memory, so with several App Service instances a member can get one extra email.
-        var key = $"message-email:{receiverId}:{senderId}";
-        if (_cache.TryGetValue(key, out _)) return;
+        var emailKey = $"message-email:{receiverId}:{senderId}";
+        var pushKey = $"message-push:{receiverId}:{senderId}";
+        var email = !_cache.TryGetValue(emailKey, out _);
+        var push = !_cache.TryGetValue(pushKey, out _);
+        if (!email && !push) return;
         try
         {
             var receiver = await _userRepository.GetUserByIdAsync(receiverId);
-            if (receiver == null || receiver.Status != "Active" || string.IsNullOrEmpty(receiver.Email)
-                || !NotificationPreferencesDto.Parse(receiver.NotificationPreferences).Messages)
+            if (receiver == null || receiver.Status != "Active" || !NotificationPreferencesDto.Parse(receiver.NotificationPreferences).Messages)
                 return;
-            _cache.Set(key, true, MessageEmailGap);
-            await _emailService.SendNewMessageEmailAsync(receiver.Email, receiver.Name, senderName);
+            if (push)
+            {
+                _cache.Set(pushKey, true, MessagePushGap);
+                // Not the message itself: notifications show on lock screens.
+                await _push.SendAsync(receiverId, new PushNote($"{senderName} sent you a message", "Open FestiveGuest to read and reply.", "/chats", $"chat-{senderId}", "message"));
+            }
+            if (email && !string.IsNullOrEmpty(receiver.Email))
+            {
+                _cache.Set(emailKey, true, MessageEmailGap);
+                await _emailService.SendNewMessageEmailAsync(receiver.Email, receiver.Name, senderName);
+            }
         }
         catch (Exception ex) { _logger.LogWarning(ex, "Failed to send new-message email to {UserId}", receiverId); }
     }
@@ -87,6 +103,11 @@ public class NotificationService : INotificationService
             {
                 if (!IsEmailNotificationEnabled(host) || !HostMatchesLocation(host, postLocation))
                     continue;
+
+                // A new trip only: edits to one don't buzz anyone's phone.
+                if (!isUpdate)
+                    await _push.SendAsync(host.RowKey, new PushNote($"New trip to {post.Location.Split(',')[0].Trim()}",
+                        $"{StayService.FirstName(post.UserName)}: {post.Title}", "/posts", $"trip-{post.RowKey}", "trip"));
 
                 try
                 {
