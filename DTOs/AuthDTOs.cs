@@ -11,7 +11,9 @@ public class RegisterRequest
     public string? EmailVerificationToken { get; set; }
 
     // At least 6 characters, checked in RegisterAsync. Not needed for Google sign-ups: the server makes one up.
-    public string Password { get; set; } = string.Empty;
+    // Nullable on purpose: with <Nullable>enable</Nullable>, MVC treats a non-nullable string as [Required] and refuses
+    // an empty or missing one ("The Password field is required.") before RegisterAsync can swap it for Google members.
+    public string? Password { get; set; }
 
     [Required, MinLength(2)]
     public string Name { get; set; } = string.Empty;

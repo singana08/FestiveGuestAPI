@@ -27,26 +27,18 @@ public class ReferralPointsController : ControllerBase
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
-        var user = await _userRepository.GetUserByIdAsync(userId);
-        if (user == null)
-            return NotFound(new { success = false, message = "User not found" });
+        // The rules (launch, renewals, lapsed points) live in ReferralPointsService.
+        var result = await _pointsService.RedeemPointsForSubscriptionAsync(userId);
+        if (result.Error != null)
+            return BadRequest(new { success = false, message = result.Error });
 
-        if (user.ReferralPoints < 500)
-            return BadRequest(new { success = false, message = "Insufficient points. Need 500 points to redeem." });
-
-        var success = await _pointsService.RedeemPointsForSubscriptionAsync(userId);
-        
-        if (!success)
-            return BadRequest(new { success = false, message = "Cannot redeem. You already have an active paid subscription." });
-
-        var updatedUser = await _userRepository.GetUserByIdAsync(userId);
         return Ok(new RedeemPointsResponse
         {
             Success = true,
-            Message = "Points redeemed successfully! 3 months subscription activated.",
-            RemainingPoints = updatedUser!.ReferralPoints,
+            Message = $"Done! You have Premium until {result.PaidUntil:d MMM yyyy}.",
+            RemainingPoints = result.RemainingPoints,
             SubscriptionStatus = "paid",
-            SubscriptionExpiryDate = DateTime.UtcNow.AddMonths(3)
+            SubscriptionExpiryDate = result.PaidUntil
         });
     }
 

@@ -84,7 +84,7 @@ public class AuthService : IAuthService
             // Google members sign in with Google, so they get a random password nobody knows ("Forgot password" sets one).
             var password = emailProvedVia == EmailProof.ViaGoogle
                 ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))
-                : request.Password;
+                : request.Password ?? string.Empty;
             if (password.Length < 6)
             {
                 return new AuthResponse { Success = false, Message = "Password must be at least 6 characters." };
@@ -146,6 +146,8 @@ public class AuthService : IAuthService
                 Location = request.Location,
                 Bio = request.Bio,
                 ReferredBy = request.ReferredBy ?? string.Empty,
+                // No verified phone yet: their inviter's points wait until they verify one (UserController.VerifyPhone).
+                ReferralPending = !string.IsNullOrEmpty(request.ReferredBy) && !phoneVerified,
                 HostingAreas = request.HostingAreas ?? string.Empty,
                 IsVerified = phoneVerified,
                 AgeConfirmedAt = DateTime.UtcNow,
@@ -157,13 +159,17 @@ public class AuthService : IAuthService
 
             var createdUser = await _userRepository.CreateUserAsync(user);
 
-            // Award points to referrer if ReferredBy is provided
-            if (!string.IsNullOrEmpty(createdUser.ReferredBy))
+            // Their inviter earns points now if the phone is verified (otherwise once it is). A failure here must not
+            // report a sign-up that worked as failed.
+            if (phoneVerified && !string.IsNullOrEmpty(createdUser.ReferredBy))
             {
-                var referrer = await _userRepository.GetUserByReferralCodeAsync(createdUser.ReferredBy);
-                if (referrer != null)
+                try
                 {
-                    await _referralPointsService.AwardPointsForReferralAsync(referrer.RowKey, createdUser.RowKey);
+                    await _referralPointsService.RewardReferrerAsync(createdUser.ReferredBy, createdUser.RowKey);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Referral reward failed for {createdUser.RowKey}: {ex.Message}");
                 }
             }
 
@@ -602,9 +608,9 @@ public class AuthService : IAuthService
             ReferralCode = user.ReferralCode,
             ReferredBy = user.ReferredBy,
             HostingAreas = hostingAreas,
-            SubscriptionStatus = subscription?.SubscriptionStatus ?? "free",
+            SubscriptionStatus = subscription?.IsPaidOn(DateTime.UtcNow) == true ? "paid" : "free", // "free" once PaidUntil passes
             SuccessfulReferrals = successfulReferrals,
-            ReferralPoints = user.ReferralPoints,
+            ReferralPoints = user.UsablePoints(DateTime.UtcNow), // lapsed points show as gone
             NotificationPreferences = NotificationPreferencesDto.Parse(user.NotificationPreferences)
         };
     }
