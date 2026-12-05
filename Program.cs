@@ -39,7 +39,8 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 });
-builder.Services.AddControllers();
+// Dates with no time zone ("2026-12-20", as the app sends) are read as UTC: Azure Tables refuses any other kind.
+builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new UtcDateTimeConverter()));
 builder.Services.AddHttpClient();
 
 // CORS — locked to configured origins only
