@@ -53,6 +53,7 @@ public static class PostListFilter
                 Stays = stays.GetValueOrDefault(owner),
                 VerifiedHow = user?.AdminVerified == true ? user.AdminVerifiedHow : null,
                 VerifiedSince = user?.AdminVerified == true ? user.AdminVerifiedAt : null,
+                Areas = user?.UserType == "Host" ? GalleryService.HostingCities(user).ToList() : new(),
             });
         }
         return visible;

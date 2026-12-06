@@ -12,4 +12,5 @@ public class PosterInfo
     public int Stays { get; set; } // confirmed stays and meet-ups that have ended
     public string? VerifiedHow { get; set; }     // "Verified by FestiveGuest": how the team checked them (null if not)
     public DateTime? VerifiedSince { get; set; }
+    public List<string> Areas { get; set; } = new(); // hosts: the cities on their profile, so a room card can say where else they guide
 }
